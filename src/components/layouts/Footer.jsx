@@ -3,7 +3,6 @@ import {
   FaHeart,
   FaRoute,
   FaGithub,
-  FaTwitter,
   FaInstagram,
   FaEnvelope,
 } from "react-icons/fa";
@@ -31,14 +30,7 @@ const Footer = () => {
             >
               <FaGithub className="text-xl" />
             </a>
-            <a
-              href="https://twitter.com"
-              target="_blank"
-              rel="noreferrer"
-              className="p-2.5 bg-emerald-100 hover:bg-emerald-300 border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all text-slate-900"
-            >
-              <FaTwitter className="text-xl" />
-            </a>
+
             <a
               href="https://instagram.com"
               target="_blank"

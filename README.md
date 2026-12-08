@@ -1,5 +1,16 @@
 # React + Vite
 
+## macOS desktop app
+
+Build the macOS installer on a Mac:
+
+```bash
+npm install
+npm run mac:dist
+```
+
+The `.dmg` and `.zip` files are written to `dist_electron/`. For Apple Silicon and Intel Macs, build on each architecture or configure a universal build. Unsigned builds may require users to approve the app in macOS Privacy & Security settings.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -10,7 +10,13 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist_electron
 *.local
+.env
+.env.*
+!.env.example
+
+Untitled-1.txt
 
 # Editor directories and files
 .vscode/*

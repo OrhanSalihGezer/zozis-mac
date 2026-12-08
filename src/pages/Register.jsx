@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { createUserWithEmailAndPassword, sendEmailVerification, signOut } from "firebase/auth";
+import { auth } from "../services/firebase"; // Firebase yapılandırma dosyanızın yolu
+import { Eye, EyeOff } from "lucide-react";
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -6,158 +10,205 @@ const Register = () => {
     email: "",
     password: "",
     confirmPassword: "",
-    useCase: "student", // 'personal' | 'student' | 'developer'
-    agreeTerms: false,
+    usagePurpose: "student",
+    plan: "free",
+    acceptedTerms: false,
   });
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData({
-      ...formData,
+  const handleChange = ({ target }) => {
+    const { name, value, type, checked } = target;
+    setFormData((current) => ({
+      ...current,
       [name]: type === "checkbox" ? checked : value,
-    });
+    }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (formData.password !== formData.confirmPassword) {
-      alert("Şifreler eşleşmiyor!");
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccessMessage("");
+    if (formData.password !== formData.confirmPassword)
+      return setError("Şifreler eşleşmiyor.");
+    setIsSubmitting(true);
+
+    try {
+      // 1. Firebase ile kullanıcı oluşturma
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        formData.email,
+        formData.password,
+      );
+      const user = userCredential.user;
+
+      // 2. E-posta doğrulama linki gönder
+      await sendEmailVerification(user);
+
+      // 3. Güvenlik için kayıt sonrası oturumu kapatıp login sayfasına yönlendiriyoruz
+      // (Böylece kullanıcı e-postasını onaylamadan giriş yapamaz)
+      await signOut(auth);
+      localStorage.setItem(`zozis_profile_${user.uid}`, JSON.stringify({
+        fullName: formData.fullName,
+        email: formData.email,
+        plan: formData.plan,
+      }));
+      setSuccessMessage(`Doğrulama e-postası ${formData.email} adresine gönderildi. E-postadaki bağlantıya tıkladıktan sonra giriş yapabilirsin.`);
+
+      
+      // Başarılı kayıt ve doğrulama maili sonrası login sayfasına at
       return;
+
+    } catch (requestError) {
+      let errorMessage = requestError.message;
+      if (requestError.code === "auth/email-already-in-use") {
+        errorMessage = "Bu e-posta adresi zaten kullanımda.";
+      } else if (requestError.code === "auth/weak-password") {
+        errorMessage = "Şifre çok zayıf (en az 6 karakter olmalı).";
+      }
+      setError(errorMessage);
+    } finally {
+      setIsSubmitting(false);
     }
-    console.log("Kayıt Verileri:", formData);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-emerald-50/20 px-4 py-12">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-emerald-100 p-8">
-        {/* Başlık */}
+    <div className="min-h-screen bg-[#a3e6cd] flex items-center justify-center px-4 py-12 font-sans">
+      <div className="w-full max-w-md bg-[#c1f0df] border-4 border-slate-900 rounded-3xl p-6 sm:p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
         <div className="text-center mb-6">
-          <h2 className="text-2xl font-bold text-emerald-950">
-            Zozis'e Kayıt Ol
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+            ZOZIS&apos;e Kayıt Ol
           </h2>
-          <p className="text-sm text-emerald-800/80 mt-1">
-            Notlarınızı düzenlemeye ve saklamaya başlayın
+          <p className="text-xs font-bold text-slate-700 mt-1">
+            Notlarını düzenlemeye ve saklamaya başla.
           </p>
         </div>
-
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-emerald-900 uppercase tracking-wider mb-1">
-              Ad Soyad
-            </label>
-            <input
-              type="text"
-              name="fullName"
-              value={formData.fullName}
-              onChange={handleChange}
-              placeholder="zozis"
-              required
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/30 text-emerald-950 placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-xs font-bold text-red-900"
+            >
+              {error}
+            </p>
+          )}
+          {successMessage && (
+            <div role="status" className="rounded-xl border-2 border-emerald-800 bg-emerald-100 p-4 text-xs font-bold text-emerald-900">
+              <p>{successMessage}</p>
+              <Link to="/login" className="mt-3 inline-block rounded-lg border-2 border-slate-900 bg-white px-3 py-2 font-black text-slate-900">
+                E-postamı doğruladım, giriş yap
+              </Link>
+            </div>
+          )}
+          <Field
+            label="Ad Soyad"
+            name="fullName"
+            value={formData.fullName}
+            onChange={handleChange}
+            placeholder="Adınız Soyadınız"
+          />
+          <Field
+            label="E-posta Adresi"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="ornek@email.com"
+          />
+          <Field
+            label="Şifre"
+            name="password"
+            type="password"
+            showPassword={showPassword}
+            onTogglePassword={() => setShowPassword((value) => !value)}
+            value={formData.password}
+            onChange={handleChange}
+            placeholder="En az 6 karakter"
+            minLength="6"
+          />
+          <Field
+            label="Şifre Tekrarı"
+            name="confirmPassword"
+            type="password"
+            showPassword={showPassword}
+            onTogglePassword={() => setShowPassword((value) => !value)}
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            placeholder="Şifrenizi tekrar yazın"
+            minLength="6"
+          />
 
           <div>
-            <label className="block text-xs font-semibold text-emerald-900 uppercase tracking-wider mb-1">
-              E-Posta Adresi
-            </label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="zozis@gmail.com.com"
-              required
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/30 text-emerald-950 placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-emerald-900 uppercase tracking-wider mb-1">
-              Şifre
-            </label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="••••••••"
-              required
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/30 text-emerald-950 placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-emerald-900 uppercase tracking-wider mb-1">
-              Şifre Tekrarı
-            </label>
-            <input
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="••••••••"
-              required
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/30 text-emerald-950 placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          {/* Not Alma Amacı */}
-          <div>
-            <label className="block text-xs font-semibold text-emerald-900 uppercase tracking-wider mb-1">
+            <label className="block text-[11px] font-black tracking-wider text-slate-800 uppercase mb-1">
               Kullanım Amacı
             </label>
             <select
-              name="useCase"
-              value={formData.useCase}
+              name="usagePurpose"
+              value={formData.usagePurpose}
               onChange={handleChange}
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/30 text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full bg-white border-3 border-slate-900 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:outline-none shadow-[3px_3px_0px_0px_rgba(15,23,42,1)]"
             >
               <option value="student">Ders / Okul Notları</option>
               <option value="developer">Yazılım / Kod Notları</option>
-              <option value="personal">Kişisel Günlük & Notlar</option>
+              <option value="personal">Kişisel Günlük ve Notlar</option>
             </select>
           </div>
 
-          {/* Sözleşme Onayı */}
-          <div className="flex items-center space-x-2">
+          <label className="flex items-center gap-2 pt-1 text-xs font-bold text-slate-800 cursor-pointer">
             <input
               type="checkbox"
-              name="agreeTerms"
-              id="agreeTerms"
-              checked={formData.agreeTerms}
+              name="acceptedTerms"
+              checked={formData.acceptedTerms}
               onChange={handleChange}
               required
-              className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+              className="w-4 h-4 accent-[#26cc94]"
             />
-            <label htmlFor="agreeTerms" className="text-xs text-emerald-800">
-              Kullanım şartlarını kabul ediyorum.
-            </label>
-          </div>
+            Kullanım şartlarını kabul ediyorum.
+          </label>
 
           <button
+            disabled={isSubmitting}
             type="submit"
-            className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl shadow-md transition-all mt-2"
+            className="w-full py-3 px-4 bg-[#26cc94] disabled:opacity-60 hover:bg-[#1eb883] text-slate-900 font-black text-xs rounded-xl border-3 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
           >
-            Hesap Oluştur
+            {isSubmitting ? "Hesap oluşturuluyor..." : "Hesap Oluştur"}
           </button>
         </form>
-
-        {/* Giriş Sayfası Yönlendirmesi */}
-        <div className="text-center mt-6 pt-4 border-t border-emerald-100">
-          <p className="text-xs text-emerald-800">
-            Zaten hesabınız var mı?{" "}
-            <a
-              href="/login"
-              className="font-semibold text-emerald-600 hover:text-emerald-800 transition-colors"
-            >
-              Giriş Yap
-            </a>
-          </p>
-        </div>
+        <p className="text-center mt-6 pt-4 border-t-2 border-slate-900/20 text-xs font-bold text-slate-800">
+          Zaten hesabın var mı?{" "}
+          <Link to="/login" className="font-black text-slate-900 underline">
+            Giriş Yap
+          </Link>
+        </p>
       </div>
     </div>
   );
 };
+
+function Field({ label, name, type = "text", showPassword, onTogglePassword, ...props }) {
+  return (
+    <div>
+      <label className="block text-[11px] font-black tracking-wider text-slate-800 uppercase mb-1">
+        {label}
+      </label>
+      <div className="relative">
+      <input
+        type={type === "password" && showPassword ? "text" : type}
+        name={name}
+        required
+        className="w-full bg-white border-3 border-slate-900 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none shadow-[3px_3px_0px_0px_rgba(15,23,42,1)]"
+        {...props}
+      />
+      {type === "password" && (
+        <button type="button" onClick={onTogglePassword} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-700" aria-label="Şifreyi göster/gizle">
+          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      )}
+      </div>
+    </div>
+  );
+}
 
 export default Register;
